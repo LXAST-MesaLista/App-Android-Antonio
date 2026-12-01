@@ -12,13 +12,17 @@ import com.amari.mesalistapruebas.data.repository.AvailabilityResponse
 import com.amari.mesalistapruebas.data.repository.ConfigResponse
 import com.amari.mesalistapruebas.data.repository.CreateReservationRequest
 import com.amari.mesalistapruebas.data.repository.CreateReservationResponse
+import com.amari.mesalistapruebas.data.repository.UpdateReservationRequest
+import com.amari.mesalistapruebas.data.repository.LinkReservationRequest
+import retrofit2.http.PATCH
+import retrofit2.http.Path
+
 
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
 import retrofit2.http.GET
 import okhttp3.ResponseBody
-import retrofit2.http.Header
 import retrofit2.http.Query
 
 // Definimos las operaciones que podemos realizar contra el servidor
@@ -66,5 +70,24 @@ interface ApiService {
     ): Response<CreateReservationResponse>//Esto se utiliza para que en caso de que se envíen peticiones
     // duplicadas al servidor, este actúe únicamente una vez.
 
+    // Modificar hora o comensales de una reserva (RF-15)
+    @PATCH("reservations/{id}")
+    suspend fun modificarReserva(
+        @Path("id") id: Int,
+        @Body datos: UpdateReservationRequest
+    ): Response<CreateReservationResponse>
+
+    // Cancelar una reserva confirmada (RF-16)
+    @POST("reservations/{id}/cancel")
+    suspend fun cancelarReserva(
+        @Path("id") id: Int
+    ): Response<ResponseBody>
+
+
+    // Vincular reserva presencial mediante código y teléfono (RF-30)
+    @POST("reservations/claim")
+    suspend fun vincularReserva(
+        @Body datos: LinkReservationRequest
+    ): Response<CreateReservationResponse>
 }
 

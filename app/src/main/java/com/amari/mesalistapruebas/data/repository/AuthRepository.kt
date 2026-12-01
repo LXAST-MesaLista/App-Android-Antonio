@@ -213,7 +213,13 @@ data class ReservationClient(
     val arrival_window: Any?,
     val qr: String?,
     val group: Any?,
-    val payable: Any?
+    val payable: Any?,
+    val code:String,
+    val phone: String,
+    @SerializedName("cancelled_by")
+    val cancelledBy: String? = null,
+    @SerializedName("cancel_reason")
+    val cancelReason: String? = null
 )
 
 //Clase que se utiliza para ver la disponibilidad de horas
@@ -259,4 +265,14 @@ data class ConfigResponse(
 data class MenuOption(
     val id: Int,
     val name: String
+)
+
+data class UpdateReservationRequest(
+    val time:String,
+    val party: Int
+)
+
+data class LinkReservationRequest(
+    val code:String,
+    val phone:String
 )

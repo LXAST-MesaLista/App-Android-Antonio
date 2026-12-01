@@ -32,6 +32,7 @@ import com.amari.mesalistapruebas.pantallas.CuentaNavegacion
 import com.amari.mesalistapruebas.pantallas.DetallesReservaNavegacion
 import com.amari.mesalistapruebas.pantallas.RecuperarNavegacion
 import com.amari.mesalistapruebas.pantallas.VerReservasNavegacion
+import com.amari.mesalistapruebas.pantallas.VincularReservaNavegacion
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -111,6 +112,13 @@ fun AppNavigation() {
                 }
             }
 
+            composable("vincular") {
+                VincularReservaNavegacion(
+                    navController=navController,
+                    telefonoUsuario = usuarioActual?.phone
+                )
+            }
+
             composable(
                 route = "DetallesReserva/{fecha}/{hora}/{personas}",
                 arguments = listOf(
@@ -157,10 +165,6 @@ fun AppNavigation() {
                 }
             }
 
-
-            composable("vincular") {
-                // VincularReservaNavegacion(navController)
-            }
         }
 
         // BARRA DE NAVEGACIÓN PERSONALIZADA
