@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,14 +54,23 @@ fun DetallesReservaScreen(
     var enviando by remember { mutableStateOf(false) }
     var errorMensaje by remember { mutableStateOf<String?>(null) }
 
-    val tieneExtras = nota.isNotBlank() || opcionesSeleccionadas.isNotEmpty()
+
+    var maxEstandar by remember { mutableIntStateOf(10) }
+    var senalPorPersona by remember { mutableDoubleStateOf(2.0) }
+    val esGrupoGrande = personas > maxEstandar
+    val totalSenal = personas * senalPorPersona
+    val tieneExtras = nota.isNotBlank() || (!esGrupoGrande && opcionesSeleccionadas.isNotEmpty())
 
     // Pedir la configuración al servidor al entrar en la pantalla
     LaunchedEffect(Unit) {
         try {
             val respuesta = RetrofitClient.api.obtenerConfiguracion()
             if (respuesta.isSuccessful) {
-                opcionesDisponibles = respuesta.body()?.menuOptions ?: emptyList()
+                respuesta.body()?.let { cfg ->
+                    opcionesDisponibles = cfg.menuOptions ?: emptyList()
+                    maxEstandar = cfg.maxParty ?: 10
+                    senalPorPersona = cfg.depositPerPerson ?: 2.0
+                }
             }
         } catch (_: Exception) {
             opcionesDisponibles = emptyList()
@@ -103,21 +113,39 @@ fun DetallesReservaScreen(
                     Text(
                         text = "📅  $fechaIso   •   🕒  $hora   •   👥  $personas pers.",
                         fontSize = 15.sp,
-                        color = Color.DarkGray
+                        color = Color.DarkGray,
+
                     )
-                    if (personas >= 10) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "ℹ️ Grupos de 10 o más personas requieren señal previa.",
-                            fontSize = 13.sp,
-                            color = Color(0xFFAD782A)
-                        )
+                    if (esGrupoGrande) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFF0D9),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Solicitud de grupo grande",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF7A5218)
+                                )
+                                Text(
+                                    text = "Quedará pendiente de validación por el restaurante. Una vez aprobada, deberás abonar una señal de ${String.format("%.2f", totalSenal)} € (${String.format("%.2f", senalPorPersona)} €/persona).",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF5D4037)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             // 2. OPCIONES DE MENÚ DEL SERVIDOR (RF-13)
-            if (cargandoConfig || opcionesDisponibles.isNotEmpty()) {
+            if (!esGrupoGrande && (cargandoConfig || opcionesDisponibles.isNotEmpty())) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -191,7 +219,10 @@ fun DetallesReservaScreen(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("Ej. Alergia a frutos secos, carrito de bebé...") },
                         minLines = 3,
-                        maxLines = 4
+                        maxLines = 4,
+                        textStyle = TextStyle(
+                            color = Color.Black
+                        ),
                     )
                     Text(
                         text = "${nota.length}/200",
@@ -253,7 +284,7 @@ fun DetallesReservaScreen(
                 Button(
                     onClick = {
                         if (tieneExtras && !consentimiento) {
-                            errorMensaje = "Debes aceptar el consentimiento para guardar notas o menú."
+                            errorMensaje = "Debes aceptar el consentimiento para continuar."
                             return@Button
                         }
                         errorMensaje = null
@@ -261,18 +292,28 @@ fun DetallesReservaScreen(
 
                         scope.launch {
                             try {
-                                val request = CreateReservationRequest(
-                                    // Identificador único para evitar duplicados de reserva
-                                    requestId = UUID.randomUUID().toString(),
-                                    date = fechaIso,
-                                    time = hora,
-                                    party = personas,
-                                    note = nota.trim().takeIf { it.isNotEmpty() },
-                                    menuOptions = opcionesSeleccionadas.map { it.id }.takeIf { it.isNotEmpty() },
-                                    consent = if (tieneExtras) consentimiento else null
-                                )
+                                val resp = if (esGrupoGrande) {
+                                    val groupReq = com.amari.mesalistapruebas.data.repository.GroupRequestBody(
+                                        date = fechaIso,
+                                        time = hora,
+                                        party = personas,
+                                        note = nota.trim().takeIf { it.isNotEmpty() },
+                                        consent = if (nota.isNotBlank()) consentimiento else null
+                                    )
+                                    RetrofitClient.api.solicitarReservaGrupo(datos = groupReq)
+                                } else {
+                                    val request = CreateReservationRequest(
+                                        requestId = UUID.randomUUID().toString(),
+                                        date = fechaIso,
+                                        time = hora,
+                                        party = personas,
+                                        note = nota.trim().takeIf { it.isNotEmpty() },
+                                        menuOptions = opcionesSeleccionadas.map { it.id }.takeIf { it.isNotEmpty() },
+                                        consent = if (tieneExtras) consentimiento else null
+                                    )
+                                    RetrofitClient.api.crearReserva(datos = request)
+                                }
 
-                                val resp = RetrofitClient.api.crearReserva(datos = request)
                                 if (resp.isSuccessful) {
                                     onReservaConfirmada()
                                 } else {
@@ -282,7 +323,7 @@ fun DetallesReservaScreen(
                                             .getJSONObject("error")
                                             .optString("message", "Error ${resp.code()}")
                                     } catch (_: Exception) {
-                                        "No se pudo completar la reserva (${resp.code()})"
+                                        "No se pudo completar la solicitud (${resp.code()})"
                                     }
                                 }
                             } catch (e: Exception) {
@@ -304,7 +345,11 @@ fun DetallesReservaScreen(
                     if (enviando) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), color = cafe)
                     } else {
-                        Text("Confirmar Reserva", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (esGrupoGrande) "Solicitar grupo" else "Confirmar Reserva",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

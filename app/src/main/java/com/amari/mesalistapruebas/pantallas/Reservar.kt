@@ -75,15 +75,44 @@ fun ReservarScreen(
             .toLocalDate()
             .format(DateTimeFormatter.ISO_LOCAL_DATE)
     }
+    var minComensales by remember { mutableIntStateOf(1) }
+    var maxEstandar by remember { mutableIntStateOf(10) }
+    var maxGrupo by remember { mutableIntStateOf(40) }
+    var senalPorPersona by remember { mutableDoubleStateOf(2.0) }
+
+    val esGrupoGrande = personas > maxEstandar
+
+    LaunchedEffect(Unit) {
+        try {
+            val respConfig = RetrofitClient.api.obtenerConfiguracion()
+            if (respConfig.isSuccessful) {
+                respConfig.body()?.let { cfg ->
+                    minComensales = cfg.minParty ?: 1
+                    maxEstandar = cfg.maxParty ?: 10
+                    maxGrupo = cfg.maxGroupParty ?: 40
+                    senalPorPersona = cfg.depositPerPerson ?: 2.0
+                    if (personas < minComensales) personas = minComensales
+                }
+            }
+        } catch (_: Exception) {
+            // Mantiene los valores por defecto si falla la carga inicial
+        }
+    }
+
 
     // Consultar horas libres automáticamente al cambiar fecha o comensales
-    LaunchedEffect(fechaIso, personas) {
+    LaunchedEffect(fechaIso, personas, maxEstandar) {
         if (fechaIso != null) {
             cargandoHoras = true
             errorHoras = null
             horaSeleccionada = null
             try {
-                val respuesta = RetrofitClient.api.consultarDisponibilidad(fechaIso, personas)
+                val respuesta = if (personas > maxEstandar) {
+                    RetrofitClient.api.consultarHorasGrupo(fechaIso)
+                } else {
+                    RetrofitClient.api.consultarDisponibilidad(fechaIso, personas)
+                }
+
                 if (respuesta.isSuccessful) {
                     horasDisponibles = respuesta.body()?.times ?: emptyList()
                 } else {
@@ -153,7 +182,7 @@ fun ReservarScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.7f),
+                    .weight(if (esGrupoGrande) 0.85f else 0.7f),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = blanco),
                 elevation = CardDefaults.cardElevation(4.dp)
@@ -171,14 +200,14 @@ fun ReservarScreen(
                         fontWeight = FontWeight.Bold,
                         color = cafe
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         FilledTonalButton(
-                            onClick = { if (personas > 1) personas-- },
-                            enabled = personas > 1,
+                            onClick = { if (personas > minComensales) personas-- },
+                            enabled = personas > minComensales,
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = fondo,
@@ -197,7 +226,8 @@ fun ReservarScreen(
                         )
 
                         FilledTonalButton(
-                            onClick = { personas++ },
+                            onClick = { if (personas < maxGrupo) personas++ },
+                            enabled = personas < maxGrupo,
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = fondo,
@@ -205,6 +235,22 @@ fun ReservarScreen(
                             )
                         ) {
                             Text(text = "+", fontSize = 25.sp)
+                        }
+                    }
+
+                    if (esGrupoGrande) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFF0D9),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "ℹ️ Grupo grande (> $maxEstandar pers.): solicitud sujeta a aprobación y señal de ${String.format("%.2f", senalPorPersona)} €/pers.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF7A5218),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }

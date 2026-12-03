@@ -12,6 +12,8 @@ import com.amari.mesalistapruebas.data.repository.AvailabilityResponse
 import com.amari.mesalistapruebas.data.repository.ConfigResponse
 import com.amari.mesalistapruebas.data.repository.CreateReservationRequest
 import com.amari.mesalistapruebas.data.repository.CreateReservationResponse
+import com.amari.mesalistapruebas.data.repository.GroupRequestBody
+import com.amari.mesalistapruebas.data.repository.GroupRequestsResponse
 import com.amari.mesalistapruebas.data.repository.UpdateReservationRequest
 import com.amari.mesalistapruebas.data.repository.LinkReservationRequest
 import retrofit2.http.PATCH
@@ -83,11 +85,38 @@ interface ApiService {
         @Path("id") id: Int
     ): Response<ResponseBody>
 
+    @POST("reservations/group")
+    suspend fun solicitarReservaGrupo(
+        @Body datos: CreateReservationRequest
+    ): Response<CreateReservationResponse>
 
-    // Vincular reserva presencial mediante código y teléfono (RF-30)
-    @POST("reservations/claim")
+
+    // Horas en las que se puede pedir un grupo ese día (RF-43)
+    @GET("group-requests/times")
+    suspend fun consultarHorasGrupo(
+        @Query("date") fecha: String
+    ): Response<AvailabilityResponse>
+
+    // Enviar una solicitud de grupo (RF-43)
+    @POST("group-requests")
+    suspend fun solicitarReservaGrupo(
+        @Body datos: GroupRequestBody
+    ): Response<GroupRequestsResponse>
+
+    // Obtener solicitudes de grupo del cliente
+    @GET("group-requests")
+    suspend fun obtenerSolicitudesGrupo(): Response<GroupRequestsResponse>
+
+    // Vincular reserva presencial (RF-30)
+    @POST("reservations/link")
     suspend fun vincularReserva(
         @Body datos: LinkReservationRequest
     ): Response<CreateReservationResponse>
+
+    // Retirar una solicitud de grupo pendiente
+    @POST("group-requests/{id}/cancel")
+    suspend fun cancelarSolicitudGrupo(
+        @Path("id") id: Int
+    ): Response<GroupRequestsResponse>
 }
 

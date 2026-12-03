@@ -56,8 +56,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.6")
     // Conexión con la API de Azure
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
-
-// Conversión de JSON a objetos Kotlin
+    // Almacenar el token de sesión encriptado
+    implementation("androidx.security:security-crypto:1.1.0")
+    // Conversión de JSON a objetos Kotlin
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
 
     implementation("com.google.zxing:core:3.5.4")

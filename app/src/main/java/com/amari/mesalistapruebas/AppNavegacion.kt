@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.amari.mesalistapruebas.data.remote.TokenManager
 import com.amari.mesalistapruebas.data.repository.Client
 import com.amari.mesalistapruebas.pantallas.CuentaNavegacion
 import com.amari.mesalistapruebas.pantallas.DetallesReservaNavegacion
@@ -145,13 +146,9 @@ fun AppNavigation() {
                         navController = navController,
                         usuario = usuario,
                         onCerrarSesionClick = {
-                            context.getSharedPreferences(
-                                "MesaListaSesion",
-                                Context.MODE_PRIVATE
-                            ).edit()
-                                .remove("token")
-                                .apply()
-
+                            //Eliminamos el token cifrado
+                            TokenManager.borrarToken(context)
+                            //Elimina el usuario de la sesión
                             usuarioActual = null
 
                             navController.navigate("bienvenida") {

@@ -1,5 +1,6 @@
 package com.amari.mesalistapruebas.pantallas
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,10 +27,9 @@ import com.amari.mesalistapruebas.R
 import com.amari.mesalistapruebas.data.model.ReservationsResponse
 import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.amari.mesalistapruebas.data.repository.Client
+import com.amari.mesalistapruebas.data.repository.GroupRequestItem
 import com.amari.mesalistapruebas.data.repository.ReservationClient
 import com.amari.mesalistapruebas.data.repository.UpdateReservationRequest
-import android.content.Context
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.Instant
@@ -84,10 +85,17 @@ private fun extraerErrorApi(cuerpo: String?, codigo: Int): String {
 fun VerReservasContenido(
     nombreUsuario: String,
     reservas: ReservationsResponse,
+    solicitudesGrupo: List<GroupRequestItem> = emptyList(),
     onRecargarReservas: () -> Unit
 ) {
     var reservaSeleccionada by remember { mutableStateOf<ReservationClient?>(null) }
     var reservaAModificar by remember { mutableStateOf<ReservationClient?>(null) }
+
+    // Estados de visibilidad (desplegado/oculto) para cada sección
+    var verConfirmadas by remember { mutableStateOf(true) }
+    var verPendientesPago by remember { mutableStateOf(true) }
+    var verPendientesAceptar by remember { mutableStateOf(true) }
+    var verHistorial by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
     val prefsAvisos = remember {
@@ -97,7 +105,6 @@ fun VerReservasContenido(
         mutableStateOf(prefsAvisos.getStringSet("cancelaciones_vistas", emptySet()) ?: emptySet())
     }
 
-    // Reservas canceladas por el restaurante (o canceladas pendientes de avisar)
     val canceladasSinVer = remember(reservas, idsAvisosVistos) {
         reservas.reservations.filter { reserva ->
             val canceladaPorRestaurante = reserva.status == "cancelled" &&
@@ -106,6 +113,44 @@ fun VerReservasContenido(
         }
     }
 
+    // Evitar duplicados si una solicitud de grupo aceptada ya tiene su reserva en GET /reservations
+    val solicitudesSinDuplicar = remember(solicitudesGrupo, reservas) {
+        val idsReservasExistentes = reservas.reservations.map { it.id }.toSet()
+        solicitudesGrupo.filter { sol ->
+            sol.reservationId == null || !idsReservasExistentes.contains(sol.reservationId)
+        }
+    }
+
+    // 1. Confirmadas (y en curso)
+    val listaConfirmadas = remember(reservas) {
+        reservas.reservations.filter { it.status == "confirmed" || it.status == "seated" }
+    }
+
+    // 2. Pendientes de pagar
+    val listaPendientesPago = remember(reservas) {
+        reservas.reservations.filter { it.status == "pending_payment" }
+    }
+
+    // 3. Pendientes de aceptar por el restaurante
+    val listaPendientesAceptar = remember(solicitudesSinDuplicar) {
+        solicitudesSinDuplicar.filter { it.status == "pending" }
+    }
+
+    // 4. Canceladas, completadas y solicitudes pasadas
+    val listaReservasHistorial = remember(reservas) {
+        reservas.reservations.filter {
+            it.status == "cancelled" || it.status == "completed" || it.status == "no_show"
+        }
+    }
+    val listaSolicitudesHistorial = remember(solicitudesSinDuplicar) {
+        solicitudesSinDuplicar.filter { it.status != "pending" }
+    }
+    val totalHistorial = listaReservasHistorial.size + listaSolicitudesHistorial.size
+
+    val hayContenido = listaConfirmadas.isNotEmpty() ||
+            listaPendientesPago.isNotEmpty() ||
+            listaPendientesAceptar.isNotEmpty() ||
+            totalHistorial > 0
 
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
@@ -131,18 +176,18 @@ fun VerReservasContenido(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Hola, $nombreUsuario.\nPulsa sobre una reserva para ver su QR o gestionarla.",
+                text = "Hola, $nombreUsuario.\nToca una sección para mostrarla u ocultarla.",
                 fontSize = 15.sp,
                 color = Color.LightGray
             )
 
-            Spacer(modifier = Modifier.height(25.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (canceladasSinVer.isNotEmpty()) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 14.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF5DADA)),
                     elevation = CardDefaults.cardElevation(4.dp)
@@ -188,37 +233,107 @@ fun VerReservasContenido(
                 }
             }
 
-            Text(
-                text = "${reservas.reservations.size} reservas",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.LightGray
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (reservas.reservations.isEmpty()) {
+            if (!hayContenido) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Todavía no tienes reservas.",
-                        color = Gris,
+                        color = Color.LightGray,
                         fontSize = 16.sp
                     )
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 100.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(reservas.reservations) { reserva ->
-                        TarjetaReserva(
-                            reserva = reserva,
-                            onClick = { reservaSeleccionada = reserva }
-                        )
+                    // SECCIÓN 1: CONFIRMADAS
+                    if (listaConfirmadas.isNotEmpty()) {
+                        item(key = "header_confirmadas") {
+                            CabeceraSeccionReservas(
+                                titulo = "Confirmadas",
+                                cantidad = listaConfirmadas.size,
+                                expandida = verConfirmadas,
+                                onToggle = { verConfirmadas = !verConfirmadas }
+                            )
+                        }
+                        if (verConfirmadas) {
+                            items(listaConfirmadas, key = { "conf_${it.id}" }) { reserva ->
+                                TarjetaReserva(
+                                    reserva = reserva,
+                                    onClick = { reservaSeleccionada = reserva }
+                                )
+                            }
+                        }
+                    }
+
+                    // SECCIÓN 2: PENDIENTES DE PAGAR
+                    if (listaPendientesPago.isNotEmpty()) {
+                        item(key = "header_pago") {
+                            CabeceraSeccionReservas(
+                                titulo = "Pendientes de pago",
+                                cantidad = listaPendientesPago.size,
+                                expandida = verPendientesPago,
+                                onToggle = { verPendientesPago = !verPendientesPago }
+                            )
+                        }
+                        if (verPendientesPago) {
+                            items(listaPendientesPago, key = { "pago_${it.id}" }) { reserva ->
+                                TarjetaReserva(
+                                    reserva = reserva,
+                                    onClick = { reservaSeleccionada = reserva }
+                                )
+                            }
+                        }
+                    }
+
+                    // SECCIÓN 3: PENDIENTES DE ACEPTAR POR EL RESTAURANTE
+                    if (listaPendientesAceptar.isNotEmpty()) {
+                        item(key = "header_aceptar") {
+                            CabeceraSeccionReservas(
+                                titulo = "Pendientes de aprobación",
+                                cantidad = listaPendientesAceptar.size,
+                                expandida = verPendientesAceptar,
+                                onToggle = { verPendientesAceptar = !verPendientesAceptar }
+                            )
+                        }
+                        if (verPendientesAceptar) {
+                            items(listaPendientesAceptar, key = { "pend_grupo_${it.id}" }) { solicitud ->
+                                TarjetaSolicitudGrupo(
+                                    solicitud = solicitud,
+                                    onRetiradaConExito = onRecargarReservas
+                                )
+                            }
+                        }
+                    }
+
+                    // SECCIÓN 4: CANCELADAS E HISTORIAL
+                    if (totalHistorial > 0) {
+                        item(key = "header_historial") {
+                            CabeceraSeccionReservas(
+                                titulo = "Canceladas e historial",
+                                cantidad = totalHistorial,
+                                expandida = verHistorial,
+                                onToggle = { verHistorial = !verHistorial }
+                            )
+                        }
+                        if (verHistorial) {
+                            items(listaReservasHistorial, key = { "hist_res_${it.id}" }) { reserva ->
+                                TarjetaReserva(
+                                    reserva = reserva,
+                                    onClick = { reservaSeleccionada = reserva }
+                                )
+                            }
+                            items(listaSolicitudesHistorial, key = { "hist_grupo_${it.id}" }) { solicitud ->
+                                TarjetaSolicitudGrupo(
+                                    solicitud = solicitud,
+                                    onRetiradaConExito = onRecargarReservas
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -254,10 +369,202 @@ fun VerReservasContenido(
     }
 }
 
+@Composable
+fun CabeceraSeccionReservas(
+    titulo: String,
+    cantidad: Int,
+    expandida: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .clickable { onToggle() },
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x40000000)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = titulo,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Crema
+                ) {
+                    Text(
+                        text = cantidad.toString(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Cafe,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = if (expandida) "Ocultar ▲" else "Mostrar ▼",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Crema
+            )
+        }
+    }
+}
+
+@Composable
+fun TarjetaSolicitudGrupo(
+    solicitud: GroupRequestItem,
+    onRetiradaConExito: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var retirando by remember { mutableStateOf(false) }
+    var errorRetiro by remember { mutableStateOf<String?>(null) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Solicitud de grupo",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Cafe,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = when (solicitud.status) {
+                        "pending" -> Color(0xFFFFF0D9)
+                        "accepted" -> Color(0xFFE3F0E6)
+                        "rejected", "expired", "cancelled" -> Color(0xFFF5DADA)
+                        else -> Color.LightGray
+                    }
+                ) {
+                    Text(
+                        text = when (solicitud.status) {
+                            "pending" -> "Pendiente de aprobación"
+                            "accepted" -> "Aceptada"
+                            "rejected" -> "Rechazada"
+                            "expired" -> "Caducada"
+                            "cancelled" -> "Retirada"
+                            else -> solicitud.status
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when (solicitud.status) {
+                            "pending" -> Color(0xFFAD782A)
+                            "accepted" -> Verde
+                            "rejected", "expired", "cancelled" -> RojoError
+                            else -> Color.DarkGray
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(text = "📅  ${solicitud.date}", fontSize = 15.sp, color = Color.DarkGray)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "🕒  ${solicitud.time}", fontSize = 15.sp, color = Color.DarkGray)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "👥  ${solicitud.party} personas", fontSize = 15.sp, color = Color.DarkGray)
+
+            solicitud.note?.takeIf { it.isNotBlank() }?.let { nota ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = "📝  $nota", fontSize = 13.sp, color = Gris)
+            }
+
+            solicitud.reply?.takeIf { it.isNotBlank() }?.let { respuestaRestaurante ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Crema,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Respuesta del restaurante: $respuestaRestaurante",
+                        fontSize = 13.sp,
+                        color = Cafe,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+
+            if (solicitud.status == "pending") {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = {
+                        retirando = true
+                        errorRetiro = null
+                        scope.launch {
+                            try {
+                                val resp = RetrofitClient.api.cancelarSolicitudGrupo(solicitud.id)
+                                if (resp.isSuccessful) {
+                                    onRetiradaConExito()
+                                } else {
+                                    errorRetiro = extraerErrorApi(
+                                        resp.errorBody()?.string(),
+                                        resp.code()
+                                    )
+                                }
+                            } catch (e: Exception) {
+                                errorRetiro = "Error de conexión: ${e.message}"
+                            } finally {
+                                retirando = false
+                            }
+                        }
+                    },
+                    enabled = !retirando,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RojoError)
+                ) {
+                    if (retirando) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = RojoError)
+                    } else {
+                        Text("Retirar solicitud", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            errorRetiro?.let { msg ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = msg, color = RojoError, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun VerReservasNavegacion(usuario: Client) {
     var reservas by remember { mutableStateOf<ReservationsResponse?>(null) }
+    var solicitudesGrupo by remember { mutableStateOf<List<GroupRequestItem>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var triggerRecarga by remember { mutableIntStateOf(0) }
@@ -266,11 +573,20 @@ fun VerReservasNavegacion(usuario: Client) {
         cargando = true
         error = null
         try {
-            val respuesta = RetrofitClient.api.obtenerReservas()
-            if (respuesta.isSuccessful) {
-                reservas = respuesta.body() ?: ReservationsResponse(emptyList())
+            val respReservas = RetrofitClient.api.obtenerReservas()
+            if (respReservas.isSuccessful) {
+                reservas = respReservas.body() ?: ReservationsResponse(emptyList())
             } else {
-                error = "Error al obtener las reservas: ${respuesta.code()}"
+                error = "Error al obtener las reservas: ${respReservas.code()}"
+            }
+
+            try {
+                val respGrupos = RetrofitClient.api.obtenerSolicitudesGrupo()
+                if (respGrupos.isSuccessful) {
+                    solicitudesGrupo = respGrupos.body()?.requests ?: emptyList()
+                }
+            } catch (_: Exception) {
+                solicitudesGrupo = emptyList()
             }
         } catch (e: Exception) {
             error = "Error de conexión: ${e.message}"
@@ -294,6 +610,7 @@ fun VerReservasNavegacion(usuario: Client) {
             VerReservasContenido(
                 nombreUsuario = usuario.name,
                 reservas = reservas ?: ReservationsResponse(emptyList()),
+                solicitudesGrupo = solicitudesGrupo,
                 onRecargarReservas = { triggerRecarga++ }
             )
         }
@@ -514,7 +831,6 @@ fun DialogoModificarReserva(
     var guardando by remember { mutableStateOf(false) }
     var errorMensaje by remember { mutableStateOf<String?>(null) }
 
-    // Consultar disponibilidad al abrir o al cambiar el número de comensales (RF-15)
     LaunchedEffect(nuevosComensales) {
         cargandoHoras = true
         errorMensaje = null
@@ -522,7 +838,6 @@ fun DialogoModificarReserva(
             val resp = RetrofitClient.api.consultarDisponibilidad(reserva.date, nuevosComensales)
             if (resp.isSuccessful) {
                 val libres = resp.body()?.times ?: emptyList()
-                // Mantenemos la hora actual de la reserva como opción válida si mantiene comensales
                 val horaActual = reserva.time.take(5)
                 horasDisponibles = if (nuevosComensales == reserva.party && !libres.contains(horaActual)) {
                     (listOf(horaActual) + libres).sorted()
@@ -566,7 +881,6 @@ fun DialogoModificarReserva(
                     color = Gris
                 )
 
-                // Selector de comensales
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -606,7 +920,6 @@ fun DialogoModificarReserva(
                     }
                 }
 
-                // Selector de horas disponibles
                 Text("Nueva hora:", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Cafe)
 
                 if (cargandoHoras) {

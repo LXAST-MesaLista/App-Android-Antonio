@@ -252,11 +252,23 @@ data class ConfigResponse(
     val menuOptions: List<MenuOption>? = emptyList(),
 
     // Otros parámetros habituales de /config (opcionales por si los necesitas más adelante)
+    @SerializedName("min_party")
+    val minParty: Int? = null,
+
     @SerializedName("max_party")
     val maxParty: Int? = null,
 
+    @SerializedName("max_group_party")
+    val maxGroupParty: Int? = null,
+
     @SerializedName("deposit_min_party")
     val depositMinParty: Int? = null,
+
+    @SerializedName("deposit_per_person")
+    val depositPerPerson: Double?,
+
+    @SerializedName("deposit_hold_min")
+    val depositHoldMin: Int?,
 
     @SerializedName("deposit_amount")
     val depositAmount: Double? = null
@@ -275,4 +287,29 @@ data class UpdateReservationRequest(
 data class LinkReservationRequest(
     val code:String,
     val phone:String
+)
+
+
+data class GroupRequestBody(
+    val date: String,
+    val time: String,
+    val party: Int,
+    val note: String? = null,
+    val consent: Boolean? = null
+)
+
+data class GroupRequestItem(
+    val id: Int,
+    val date: String,
+    val time: String,
+    val party: Int,
+    val note: String? = null,
+    val status: String, // pending, accepted, rejected, expired, cancelled
+    val reply: String? = null,
+    @SerializedName("reservation_id")
+    val reservationId: Int? = null
+)
+
+data class GroupRequestsResponse(
+    val requests: List<GroupRequestItem>
 )

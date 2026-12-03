@@ -46,6 +46,8 @@ import com.amari.mesalistapruebas.data.repository.Client
 import kotlinx.coroutines.launch
 import com.amari.mesalistapruebas.data.repository.AuthRepository
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.VisualTransformation
+import com.amari.mesalistapruebas.data.remote.TokenManager
 
 
 //Pantalla para iniciar sesión
@@ -61,6 +63,8 @@ fun EntrarContenido(
     var textoUsuario by remember { mutableStateOf("") }
     //Contraseña introducida por el usuario
     var textoContrasena by remember { mutableStateOf("") }
+    //Booleano para mostrar o no la contraseña
+    var mostrar by remember { mutableStateOf(false) }
 
 
 
@@ -112,7 +116,21 @@ fun EntrarContenido(
                 ),
                 singleLine = true,
                 onValueChange = { textoContrasena = it },
-                visualTransformation = PasswordVisualTransformation(),
+                //Podemos mostrar/ocualtar la contraseña
+                visualTransformation = if (mostrar){
+                    //No oculatamos la contraseña
+                    VisualTransformation.None}
+                else{
+                    //Mostramos la contraseña
+                    PasswordVisualTransformation()},
+                //Ponemos un icono que se pueda pulsar y cambiar entre mostrar/ocultar
+                trailingIcon = {
+                    Text(
+                        //Los emoticonnos pulsables los podemos obtener de emojipedia
+                        text = if (mostrar) "\uD83D\uDD12" else "👁️",
+                        modifier = Modifier.clickable { mostrar = !mostrar }
+                    )
+                },
                 label = {
                     Text(
                         text = "Contraseña",
@@ -165,17 +183,18 @@ fun EntrarContenido(
                     color = Color.White
                 )
 
-                Text(
-                    text = "aquí",
-                    textDecoration = TextDecoration.Underline,
-                    color = Color.Blue,
-                    fontStyle = FontStyle.Italic,
-                    modifier = Modifier.clickable {
-                        onCrearCuentaClick()
-                    }
-                )
-            }
 
+            }
+            Text(
+                text = "aquí",
+                textDecoration = TextDecoration.Underline,
+                color = Color.Blue,
+                fontStyle = FontStyle.Italic,
+                modifier = Modifier.clickable {
+                    onCrearCuentaClick()
+                },
+                textAlign = TextAlign.Center,
+            )
 // Recuperar contraseña FUERA del botón
             Text(
                 text = "¿Has olvidado la contraseña?",
@@ -240,9 +259,10 @@ fun EntrarContenido(
                             Context.MODE_PRIVATE
                         )
                         // Guardamos el token de la sesión
-                        preferencias.edit()
-                            .putString("token", respuesta.session.token)
-                            .apply()
+                        TokenManager.guardarToken(
+                            context,
+                            respuesta.session.token
+                        )
 
                         // Devolvemos los datos del usuario
                         onLoginSuccess(respuesta.user)

@@ -5,18 +5,16 @@ import android.content.Context
 import okhttp3.Interceptor
 import okhttp3.Response
 
-// Clase que nos ayuda a recibir el token de la sesión, almacenarlo
-// y utilizarlo en las peticiones
+// Clase que obtiene el token cifrado
+// y lo utiliza en las peticiones a la API
 class AuthInterceptor(context: Context) : Interceptor {
 
-    private val preferences = context.getSharedPreferences(
-        "MesaListaSesion",
-        Context.MODE_PRIVATE
-    )
+    private val appContext = context.applicationContext
 
     override fun intercept(chain: Interceptor.Chain): Response {
 
-        val token = preferences.getString("token", null)
+        // Obtener el token almacenado de forma cifrada
+        val token = TokenManager.obtenerToken(appContext)
 
         val request = chain.request()
             .newBuilder()
