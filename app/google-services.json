@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "652438172167",
+    "project_id": "mesalista-57287",
+    "storage_bucket": "mesalista-57287.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:652438172167:android:4a7923adef44be86ddf0a2",
+        "android_client_info": {
+          "package_name": "com.mesalista.cliente"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHtIiHhinYI3n371JqM2RxN_Zw8SHLA3Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

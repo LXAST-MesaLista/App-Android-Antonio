@@ -1,8 +1,6 @@
 package com.amari.mesalistapruebas.data.repository
 
 
-import com.amari.mesalistapruebas.data.model.LoginRequest
-import com.amari.mesalistapruebas.data.model.RegisterRequest
 import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.google.gson.annotations.SerializedName
 import org.json.JSONObject
@@ -175,6 +173,8 @@ class AuthRepository {
 
 }
 
+
+// Clases utilizadas para comunicarse con el servidor
 data class AuthResponse(
     val user: Client,
     val session: Session
@@ -207,13 +207,13 @@ data class ReservationClient(
     val zone: String?,
     val menu_options: Any?,
     val note: String?,
-    val deposit: Any?,
+    val deposit: DepositInfo?,
     val modifiable: Boolean?,
     val deadline: String?,
     val arrival_window: Any?,
     val qr: String?,
     val group: Any?,
-    val payable: Any?,
+    val payable: Boolean?,
     val code:String,
     val phone: String,
     @SerializedName("cancelled_by")
@@ -312,4 +312,70 @@ data class GroupRequestItem(
 
 data class GroupRequestsResponse(
     val requests: List<GroupRequestItem>
+)
+
+data class UpdateProfileRequest(
+    val name: String,
+    val phone: String
+)
+
+data class DeleteAccountRequest(
+    val password: String
+)
+
+data class UserProfileResponse(
+    val user: Client
+)
+
+data class OkResponse(
+    val ok: Boolean
+)
+
+data class PayDepositRequest(
+    val from: String = "app"
+)
+
+data class PayDepositResponse(
+    @SerializedName("approve_url")
+    val approveUrl: String
+)
+
+data class DepositInfo(
+    val amount: String? = null,
+    val cents: Int? = null,
+    val due: String? = null,
+    @SerializedName("seconds_left")
+    val secondsLeft: Int? = null,
+    val payment: String? = null
+)
+
+data class DeviceRequest(
+    val token: String,
+    val platform: String = "android"
+)
+
+data class DeleteDeviceRequest(
+    val token: String
+)
+
+// Clase para solicitar al servidor si estos datos de inicio de sesion son correctos
+data class LoginRequest(
+    val email: String,
+    val password: String
+)
+
+// Clase para enviar al servidor el alta de un usuario
+data class RegisterRequest (
+    val name: String,
+    val email: String,
+    val phone: String,
+    val password: String
+)
+
+class ReservationsResponse(
+    val reservations: List<ReservationClient>
+)
+
+data class RespuestaRecuperacion (
+    val ok: Boolean
 )

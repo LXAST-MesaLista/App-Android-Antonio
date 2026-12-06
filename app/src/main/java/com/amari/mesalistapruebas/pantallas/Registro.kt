@@ -44,6 +44,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.style.TextAlign
 import com.amari.mesalistapruebas.R
 import com.amari.mesalistapruebas.data.repository.AuthRepository
+import androidx.compose.ui.platform.LocalContext
+import com.amari.mesalistapruebas.data.remote.TokenManager
+import com.amari.mesalistapruebas.data.repository.Client
 
 @Composable
 fun RegistroContenido(
@@ -237,8 +240,11 @@ fun RegistroContenido(
 
 
 @Composable
-fun RegistroNavegacion(navController: NavController) {
-
+fun RegistroNavegacion(
+    navController: NavController,
+    onRegisterSuccess: (Client) -> Unit
+) {
+    val context = LocalContext.current
     var mensajeError by remember { mutableStateOf("") }
     var cargando by remember { mutableStateOf(false) }
 
@@ -250,38 +256,28 @@ fun RegistroNavegacion(navController: NavController) {
 
     RegistroContenido(
         mensajeError = mensajeError,
-
         onCrearCuentaClick = { correo, usuario, telefono, contrasena ->
-
-            // Evitamos enviar otra petición mientras hay una en curso
             if (!cargando) {
-
                 scope.launch {
-
                     mensajeError = ""
 
-                    // Comprobaciones básicas
                     when {
                         correo.isBlank() ||
                                 usuario.isBlank() ||
                                 telefono.isBlank() ||
                                 contrasena.isBlank() -> {
-
                             mensajeError = "Todos los campos son obligatorios"
                         }
 
                         usuario.length > 80 -> {
-
                             mensajeError = "El nombre no puede superar 80 caracteres"
                         }
 
                         contrasena.length < 10 -> {
-
                             mensajeError = "La contraseña debe tener al menos 10 caracteres"
                         }
 
                         else -> {
-
                             cargando = true
 
                             val resultado = repository.registrarUsuario(
@@ -292,19 +288,19 @@ fun RegistroNavegacion(navController: NavController) {
                             )
 
                             resultado.onSuccess { respuesta ->
-
-                                // Registro correcto
-                                // El servidor ya nos ha devuelto el usuario y el token
+                                // Guardamos el token cifrado y actualizamos el usuario activo
+                                TokenManager.guardarToken(context, respuesta.session.token)
+                                onRegisterSuccess(respuesta.user)
 
                                 navController.navigate("inicio") {
-                                    popUpTo("registro") {
-                                        inclusive = true
+                                    popUpTo("bienvenida") {
+                                        inclusive = false
                                     }
+                                    launchSingleTop = true
                                 }
                             }
 
                             resultado.onFailure { error ->
-
                                 mensajeError = error.message
                                     ?: "No se pudo crear la cuenta"
                             }
@@ -315,7 +311,6 @@ fun RegistroNavegacion(navController: NavController) {
                 }
             }
         },
-
         onIniciarSesionClick = {
             navController.navigate("entrar")
         }

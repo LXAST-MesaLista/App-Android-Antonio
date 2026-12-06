@@ -3,19 +3,28 @@ package com.amari.mesalistapruebas.data.remote
 
 
 
-import com.amari.mesalistapruebas.data.model.LoginRequest
-import com.amari.mesalistapruebas.data.model.RegisterRequest
-import com.amari.mesalistapruebas.data.model.ReservationsResponse
-import com.amari.mesalistapruebas.data.model.RespuestaRecuperacion
+
 import com.amari.mesalistapruebas.data.repository.AuthResponse
 import com.amari.mesalistapruebas.data.repository.AvailabilityResponse
 import com.amari.mesalistapruebas.data.repository.ConfigResponse
 import com.amari.mesalistapruebas.data.repository.CreateReservationRequest
 import com.amari.mesalistapruebas.data.repository.CreateReservationResponse
+import com.amari.mesalistapruebas.data.repository.DeleteAccountRequest
+import com.amari.mesalistapruebas.data.repository.DeleteDeviceRequest
+import com.amari.mesalistapruebas.data.repository.DeviceRequest
 import com.amari.mesalistapruebas.data.repository.GroupRequestBody
 import com.amari.mesalistapruebas.data.repository.GroupRequestsResponse
 import com.amari.mesalistapruebas.data.repository.UpdateReservationRequest
 import com.amari.mesalistapruebas.data.repository.LinkReservationRequest
+import com.amari.mesalistapruebas.data.repository.LoginRequest
+import com.amari.mesalistapruebas.data.repository.OkResponse
+import com.amari.mesalistapruebas.data.repository.PayDepositRequest
+import com.amari.mesalistapruebas.data.repository.PayDepositResponse
+import com.amari.mesalistapruebas.data.repository.RegisterRequest
+import com.amari.mesalistapruebas.data.repository.ReservationsResponse
+import com.amari.mesalistapruebas.data.repository.RespuestaRecuperacion
+import com.amari.mesalistapruebas.data.repository.UpdateProfileRequest
+import com.amari.mesalistapruebas.data.repository.UserProfileResponse
 import retrofit2.http.PATCH
 import retrofit2.http.Path
 
@@ -25,6 +34,7 @@ import retrofit2.http.Body
 import retrofit2.http.POST
 import retrofit2.http.GET
 import okhttp3.ResponseBody
+import retrofit2.http.HTTP
 import retrofit2.http.Query
 
 // Definimos las operaciones que podemos realizar contra el servidor
@@ -118,5 +128,46 @@ interface ApiService {
     suspend fun cancelarSolicitudGrupo(
         @Path("id") id: Int
     ): Response<GroupRequestsResponse>
+
+    // Obtener perfil actual del cliente
+    @GET("me")
+    suspend fun obtenerPerfil(): Response<UserProfileResponse>
+
+    // Editar nombre y teléfono del cliente (RF-04)
+    @PATCH("me")
+    suspend fun actualizarPerfil(
+        @Body datos: UpdateProfileRequest
+    ): Response<UserProfileResponse>
+
+    // Eliminar cuenta del cliente tras confirmar contraseña (RF-05 / RP-02)
+    @HTTP(method = "DELETE", path = "me", hasBody = true)
+    suspend fun eliminarCuenta(
+        @Body datos: DeleteAccountRequest
+    ): Response<OkResponse>
+
+    // Cerrar la sesión del cliente (RF-03)
+    @POST("auth/logout")
+    suspend fun cerrarSesion(): Response<OkResponse>
+
+    // Iniciar pago de señal con PayPal (RF-44)
+    @POST("reservations/{id}/pay")
+    suspend fun iniciarPagoSenal(
+        @Path("id") id: Int,
+        @Body datos: PayDepositRequest = PayDepositRequest("app")
+    ): Response<PayDepositResponse>
+
+    // Registrar token push del dispositivo (RF-32)
+    @POST("me/devices")
+    suspend fun registrarDispositivo(
+        @Body datos: DeviceRequest
+    ): Response<OkResponse>
+
+    // Eliminar token push al cerrar sesión
+    @retrofit2.http.HTTP(method = "DELETE", path = "me/devices", hasBody = true)
+    suspend fun eliminarDispositivo(
+        @Body datos: DeleteDeviceRequest
+    ): Response<OkResponse>
+
+
 }
 

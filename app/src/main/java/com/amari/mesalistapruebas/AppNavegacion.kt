@@ -3,6 +3,8 @@ package com.amari.mesalistapruebas
 
 import android.content.Context
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,14 +29,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import com.amari.mesalistapruebas.data.remote.TokenManager
 import com.amari.mesalistapruebas.data.repository.Client
 import com.amari.mesalistapruebas.pantallas.CuentaNavegacion
 import com.amari.mesalistapruebas.pantallas.DetallesReservaNavegacion
 import com.amari.mesalistapruebas.pantallas.RecuperarNavegacion
 import com.amari.mesalistapruebas.pantallas.VerReservasNavegacion
 import com.amari.mesalistapruebas.pantallas.VincularReservaNavegacion
-
+import com.amari.mesalistapruebas.data.remote.TokenManager
+import android.Manifest
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.amari.mesalistapruebas.data.remote.RetrofitClient
+import com.amari.mesalistapruebas.data.repository.DeviceRequest
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.launch
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun AppNavigation() {
@@ -45,6 +53,26 @@ fun AppNavigation() {
     // para poder usarlo en las distintas pantallas si es necesario
     var usuarioActual by remember {
         mutableStateOf<Client?>(null)
+    }
+    val scope = rememberCoroutineScope()
+    val permisoNotifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(usuarioActual) {
+        if (usuarioActual != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permisoNotifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)            }
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+                scope.launch {
+                    try {
+                        RetrofitClient.api.registrarDispositivo(
+                            DeviceRequest(token = fcmToken, platform = "android")
+                        )
+                    } catch (_: Exception) { }
+                }
+            }
+        }
     }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = navBackStackEntry?.destination?.route
@@ -85,7 +113,12 @@ fun AppNavigation() {
             }
 
             composable("registro") {
-                RegistroNavegacion(navController)
+                RegistroNavegacion(
+                    navController = navController,
+                    onRegisterSuccess = { usuario ->
+                        usuarioActual = usuario
+                    }
+                )
             }
 
             composable("recuperar") {
@@ -145,10 +178,11 @@ fun AppNavigation() {
                     CuentaNavegacion(
                         navController = navController,
                         usuario = usuario,
+                        onPerfilActualizado = { usuarioActualizado ->
+                            usuarioActual = usuarioActualizado
+                        },
                         onCerrarSesionClick = {
-                            //Eliminamos el token cifrado
                             TokenManager.borrarToken(context)
-                            //Elimina el usuario de la sesión
                             usuarioActual = null
 
                             navController.navigate("bienvenida") {

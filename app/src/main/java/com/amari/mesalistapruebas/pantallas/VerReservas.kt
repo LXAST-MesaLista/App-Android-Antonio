@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amari.mesalistapruebas.R
-import com.amari.mesalistapruebas.data.model.ReservationsResponse
+import com.amari.mesalistapruebas.data.repository.ReservationsResponse
 import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.amari.mesalistapruebas.data.repository.Client
 import com.amari.mesalistapruebas.data.repository.GroupRequestItem
@@ -36,6 +36,12 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.amari.mesalistapruebas.data.repository.PayDepositRequest
 
 private val Crema = Color(0xFFF5F0EA)
 private val Cafe = Color(0xFF795548)
@@ -568,6 +574,19 @@ fun VerReservasNavegacion(usuario: Client) {
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var triggerRecarga by remember { mutableIntStateOf(0) }
+    // Cuando el usuario vuelva a la App después de pagar se actualiza el estado de la reserva
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                triggerRecarga++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(triggerRecarga) {
         cargando = true
@@ -634,6 +653,10 @@ fun DialogoDetalleReserva(
     var confirmarCancelacion by remember { mutableStateOf(false) }
     var cancelando by remember { mutableStateOf(false) }
     var errorCancelacion by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var iniciandoPago by remember { mutableStateOf(false) }
+    var errorPago by remember { mutableStateOf<String?>(null) }
+    val sePuedePagar = reserva.status == "pending_payment" && (reserva.payable == true || reserva.payable != null)
 
     AlertDialog(
         onDismissRequest = { if (!cancelando) onDismiss() },
@@ -710,6 +733,80 @@ fun DialogoDetalleReserva(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
+                }
+
+                if (sePuedePagar) {
+                    reserva.deposit?.amount?.let { importe ->
+                        Text(
+                            text = "Importe de la señal: $importe" +
+                                    (reserva.deposit.due?.let { "\nPlazo límite: $it" } ?: ""),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Cafe,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            iniciandoPago = true
+                            errorPago = null
+                            scope.launch {
+                                try {
+                                    val resp = RetrofitClient.api.iniciarPagoSenal(
+                                        id = reserva.id,
+                                        datos = PayDepositRequest(from = "app")
+                                    )
+                                    if (resp.isSuccessful) {
+                                        val url = resp.body()?.approveUrl
+                                        if (!url.isNullOrBlank()) {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                            context.startActivity(intent)
+                                            onDismiss()
+                                        } else {
+                                            errorPago = "El servidor no devolvió el enlace de PayPal."
+                                        }
+                                    } else {
+                                        errorPago = extraerErrorApi(
+                                            resp.errorBody()?.string(),
+                                            resp.code()
+                                        )
+                                    }
+                                } catch (e: Exception) {
+                                    errorPago = "Error al abrir PayPal: ${e.message}"
+                                } finally {
+                                    iniciandoPago = false
+                                }
+                            }
+                        },
+                        enabled = !iniciandoPago,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0070BA), // Azul oficial PayPal
+                            contentColor = Color.White
+                        )
+                    ) {
+                        if (iniciandoPago) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = "Pagar señal con PayPal",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    errorPago?.let { msg ->
+                        Text(
+                            text = msg,
+                            color = RojoError,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
 
                 // Botones de Modificar (RF-15) y Cancelar (RF-16) dentro de plazo
@@ -1093,6 +1190,14 @@ fun TarjetaReserva(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Cafe
+                )
+            } else if (reserva.status == "pending_payment") {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Pulsa para abonar la señal con PayPal ➔",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF0070BA)
                 )
             }
         }
