@@ -1,5 +1,6 @@
 package com.amari.mesalistapruebas.pantallas
 
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
@@ -24,6 +25,13 @@ import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -44,9 +52,21 @@ fun ReservarScreen(
     var horasDisponibles by remember { mutableStateOf<List<String>>(emptyList()) }
     var cargandoHoras by remember { mutableStateOf(false) }
     var errorHoras by remember { mutableStateOf<String?>(null) }
+    var maxAdvanceDays by remember {
+        mutableIntStateOf(0)
+    }
 
-    val hoyUtcMillis = remember {
-        java.time.LocalDate.now()
+    val hoy = LocalDate.now(ZoneId.of("Europe/Madrid"))
+
+    val hoyUtcMillis = remember(hoy) {
+        hoy.atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+    }
+
+    val maxDateUtcMillis = remember(maxAdvanceDays) {
+        LocalDate.now(ZoneId.of("Europe/Madrid"))
+            .plusDays(maxAdvanceDays.toLong())
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
             .toEpochMilli()
@@ -54,8 +74,9 @@ fun ReservarScreen(
 
     val calendario = rememberDatePickerState(
         selectableDates = object : SelectableDates {
+
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                return utcTimeMillis >= hoyUtcMillis
+                return utcTimeMillis in hoyUtcMillis..maxDateUtcMillis
             }
         }
     )
@@ -82,6 +103,9 @@ fun ReservarScreen(
 
     val esGrupoGrande = personas > maxEstandar
 
+    var configuracionCargada by remember {
+        mutableStateOf(false)
+    }
     LaunchedEffect(Unit) {
         try {
             val respConfig = RetrofitClient.api.obtenerConfiguracion()
@@ -91,6 +115,8 @@ fun ReservarScreen(
                     maxEstandar = cfg.maxParty ?: 10
                     maxGrupo = cfg.maxGroupParty ?: 40
                     senalPorPersona = cfg.depositPerPerson ?: 2.0
+                    maxAdvanceDays = cfg.maxAdvanceDays ?: 0
+                    configuracionCargada = true
                     if (personas < minComensales) personas = minComensales
                 }
             }
@@ -167,13 +193,19 @@ fun ReservarScreen(
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     FilledTonalButton(
-                        onClick = { mostrarCalendario = true },
+                        onClick = {
+                            mostrarCalendario = true
+                        },
+                        enabled = configuracionCargada,
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = fondo,
                             contentColor = cafe
                         )
                     ) {
-                        Text(text = fechaTexto, fontSize = 17.sp)
+                        Text(
+                            text = if (configuracionCargada) fechaTexto else "Cargando...",
+                            fontSize = 17.sp
+                        )
                     }
                 }
             }

@@ -271,7 +271,13 @@ data class ConfigResponse(
     val depositHoldMin: Int?,
 
     @SerializedName("deposit_amount")
-    val depositAmount: Double? = null
+    val depositAmount: Double? = null,
+
+    @SerializedName("max_advance_days")
+    val maxAdvanceDays: Int? = null,
+
+    @SerializedName("today")
+    val today: String? = null
 )
 
 data class MenuOption(

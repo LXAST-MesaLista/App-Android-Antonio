@@ -41,7 +41,9 @@ import android.net.Uri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.amari.mesalistapruebas.data.repository.ConfigResponse
 import com.amari.mesalistapruebas.data.repository.PayDepositRequest
+import java.time.LocalDate
 
 private val Crema = Color(0xFFF5F0EA)
 private val Cafe = Color(0xFF795548)
@@ -92,6 +94,7 @@ fun VerReservasContenido(
     nombreUsuario: String,
     reservas: ReservationsResponse,
     solicitudesGrupo: List<GroupRequestItem> = emptyList(),
+    maxParty: Int,
     onRecargarReservas: () -> Unit
 ) {
     var reservaSeleccionada by remember { mutableStateOf<ReservationClient?>(null) }
@@ -188,49 +191,71 @@ fun VerReservasContenido(
             )
 
             Spacer(modifier = Modifier.height(18.dp))
+            val canceladasPendientes = canceladasSinVer.filter { res ->
+                val fechaReserva = LocalDate.parse(res.date)
+                !fechaReserva.isBefore(LocalDate.now())
+            }
 
-            if (canceladasSinVer.isNotEmpty()) {
+            if (canceladasPendientes.isNotEmpty()) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5DADA)),
-                    elevation = CardDefaults.cardElevation(4.dp)
+                        .padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFF5DADA)
+                    ),
+                    elevation = CardDefaults.cardElevation(2.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 9.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = "⚠️ Aviso del restaurante",
-                            fontSize = 16.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = RojoError
                         )
 
-                        canceladasSinVer.forEach { res ->
-                            val motivo = res.cancelReason?.takeIf { it.isNotBlank() }
+                        canceladasPendientes.forEach { res ->
+                            val motivo = res.cancelReason
+                                ?.takeIf { it.isNotBlank() }
                                 ?.let { " Motivo: $it" } ?: ""
+
                             Text(
                                 text = "• Tu reserva del ${res.date} a las ${res.time} (${res.party} pers.) ha sido cancelada.$motivo",
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 color = Color(0xFF5D2020)
                             )
                         }
 
                         TextButton(
                             onClick = {
-                                val nuevosVistos = idsAvisosVistos + canceladasSinVer.map { it.id.toString() }
+                                val nuevosVistos = idsAvisosVistos +
+                                        canceladasPendientes.map { it.id.toString() }
+
                                 idsAvisosVistos = nuevosVistos
+
                                 prefsAvisos.edit()
-                                    .putStringSet("cancelaciones_vistas", nuevosVistos)
+                                    .putStringSet(
+                                        "cancelaciones_vistas",
+                                        nuevosVistos
+                                    )
                                     .apply()
                             },
-                            modifier = Modifier.align(Alignment.End)
+                            modifier = Modifier.align(Alignment.End),
+                            contentPadding = PaddingValues(
+                                horizontal = 8.dp,
+                                vertical = 0.dp
+                            )
                         ) {
                             Text(
                                 text = "Entendido",
+                                fontSize = 12.sp,
                                 color = RojoError,
                                 fontWeight = FontWeight.Bold
                             )
@@ -238,6 +263,7 @@ fun VerReservasContenido(
                     }
                 }
             }
+
 
             if (!hayContenido) {
                 Box(
@@ -367,6 +393,7 @@ fun VerReservasContenido(
         DialogoModificarReserva(
             reserva = reserva,
             onDismiss = { reservaAModificar = null },
+            maxParty = maxParty,
             onModificadaConExito = {
                 reservaAModificar = null
                 onRecargarReservas()
@@ -574,6 +601,9 @@ fun VerReservasNavegacion(usuario: Client) {
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var triggerRecarga by remember { mutableIntStateOf(0) }
+    var config by remember {
+        mutableStateOf<ConfigResponse?>(null)
+    }
     // Cuando el usuario vuelva a la App después de pagar se actualiza el estado de la reserva
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -592,6 +622,11 @@ fun VerReservasNavegacion(usuario: Client) {
         cargando = true
         error = null
         try {
+            val respConfig = RetrofitClient.api.obtenerConfiguracion()
+
+            if (respConfig.isSuccessful) {
+                config = respConfig.body()
+            }
             val respReservas = RetrofitClient.api.obtenerReservas()
             if (respReservas.isSuccessful) {
                 reservas = respReservas.body() ?: ReservationsResponse(emptyList())
@@ -630,6 +665,7 @@ fun VerReservasNavegacion(usuario: Client) {
                 nombreUsuario = usuario.name,
                 reservas = reservas ?: ReservationsResponse(emptyList()),
                 solicitudesGrupo = solicitudesGrupo,
+                maxParty = config?.maxParty ?: 10,
                 onRecargarReservas = { triggerRecarga++ }
             )
         }
@@ -916,6 +952,7 @@ fun DialogoDetalleReserva(
 @Composable
 fun DialogoModificarReserva(
     reserva: ReservationClient,
+    maxParty: Int,
     onDismiss: () -> Unit,
     onModificadaConExito: () -> Unit
 ) {
@@ -928,25 +965,45 @@ fun DialogoModificarReserva(
     var guardando by remember { mutableStateOf(false) }
     var errorMensaje by remember { mutableStateOf<String?>(null) }
 
+
     LaunchedEffect(nuevosComensales) {
-        cargandoHoras = true
         errorMensaje = null
+
+        // A partir de 11 personas se considera una solicitud de grupo
+        if (nuevosComensales > maxParty) {
+            horasDisponibles = emptyList()
+            cargandoHoras = false
+            return@LaunchedEffect
+        }
+
+        cargandoHoras = true
+
         try {
-            val resp = RetrofitClient.api.consultarDisponibilidad(reserva.date, nuevosComensales)
+            val resp = RetrofitClient.api.consultarDisponibilidad(
+                reserva.date,
+                nuevosComensales
+            )
+
             if (resp.isSuccessful) {
                 val libres = resp.body()?.times ?: emptyList()
                 val horaActual = reserva.time.take(5)
-                horasDisponibles = if (nuevosComensales == reserva.party && !libres.contains(horaActual)) {
-                    (listOf(horaActual) + libres).sorted()
-                } else {
-                    libres
-                }
+
+                horasDisponibles =
+                    if (nuevosComensales == reserva.party &&
+                        !libres.contains(horaActual)
+                    ) {
+                        (listOf(horaActual) + libres).sorted()
+                    } else {
+                        libres
+                    }
+
                 if (!horasDisponibles.contains(nuevaHora)) {
                     nuevaHora = horasDisponibles.firstOrNull() ?: ""
                 }
             } else {
                 horasDisponibles = emptyList()
-                errorMensaje = "No se pudo consultar disponibilidad (${resp.code()})"
+                errorMensaje =
+                    "No se pudo consultar disponibilidad (${resp.code()})"
             }
         } catch (e: Exception) {
             errorMensaje = "Error de conexión: ${e.message}"
@@ -954,6 +1011,7 @@ fun DialogoModificarReserva(
             cargandoHoras = false
         }
     }
+
 
     AlertDialog(
         onDismissRequest = { if (!guardando) onDismiss() },
@@ -1019,40 +1077,63 @@ fun DialogoModificarReserva(
 
                 Text("Nueva hora:", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Cafe)
 
-                if (cargandoHoras) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Cafe)
-                    }
-                } else if (horasDisponibles.isEmpty()) {
+
+                if (nuevosComensales > 10) {
                     Text(
-                        text = "No hay mesas disponibles para $nuevosComensales personas ese día.",
-                        fontSize = 13.sp,
+                        text = "Para reservas de más de 10 personas es necesario realizar una solicitud de grupo. Contacta con el restaurante para gestionar tu reserva.",
+                        fontSize = 14.sp,
                         color = RojoError
                     )
                 } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        horasDisponibles.forEach { hora ->
-                            val seleccionada = nuevaHora == hora
-                            Surface(
-                                modifier = Modifier.clickable(enabled = !guardando) {
-                                    nuevaHora = hora
-                                },
-                                shape = RoundedCornerShape(50),
-                                color = if (seleccionada) Cafe else Crema
-                            ) {
-                                Text(
-                                    text = hora,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    color = if (seleccionada) Color.White else Cafe,
-                                    fontSize = 14.sp
-                                )
+
+                    if (cargandoHoras) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                color = Cafe
+                            )
+                        }
+                    } else if (horasDisponibles.isEmpty()) {
+                        Text(
+                            text = "No hay mesas disponibles para $nuevosComensales personas ese día.",
+                            fontSize = 13.sp,
+                            color = RojoError
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            horasDisponibles.forEach { hora ->
+                                val seleccionada = nuevaHora == hora
+
+                                Surface(
+                                    modifier = Modifier.clickable(
+                                        enabled = !guardando
+                                    ) {
+                                        nuevaHora = hora
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (seleccionada) Cafe else Crema
+                                ) {
+                                    Text(
+                                        text = hora,
+                                        modifier = Modifier.padding(
+                                            horizontal = 14.dp,
+                                            vertical = 8.dp
+                                        ),
+                                        color = if (seleccionada) Color.White else Cafe,
+                                        fontSize = 14.sp
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
 
                 errorMensaje?.let { msg ->
                     Text(text = msg, color = RojoError, fontSize = 13.sp)
@@ -1093,7 +1174,10 @@ fun DialogoModificarReserva(
                         }
                     }
                 },
-                enabled = !guardando && !cargandoHoras && nuevaHora.isNotEmpty(),
+                enabled = !guardando &&
+                        !cargandoHoras &&
+                        nuevaHora.isNotEmpty() &&
+                        nuevosComensales <= 10,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Cafe,
                     contentColor = Color.White

@@ -95,11 +95,6 @@ interface ApiService {
         @Path("id") id: Int
     ): Response<ResponseBody>
 
-    @POST("reservations/group")
-    suspend fun solicitarReservaGrupo(
-        @Body datos: CreateReservationRequest
-    ): Response<CreateReservationResponse>
-
 
     // Horas en las que se puede pedir un grupo ese día (RF-43)
     @GET("group-requests/times")
