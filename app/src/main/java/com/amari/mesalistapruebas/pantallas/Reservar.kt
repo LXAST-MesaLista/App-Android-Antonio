@@ -402,12 +402,12 @@ fun ReservarScreen(
                         mostrarCalendario = false
                     }
                 ) {
-                    Text("Aceptar", color = cafe)
+                    Text("Aceptar", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { mostrarCalendario = false }) {
-                    Text("Cancelar", color = cafe)
+                    Text("Cancelar", color = Color.White)
                 }
             }
         ) {
