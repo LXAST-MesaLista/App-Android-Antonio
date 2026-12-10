@@ -16,6 +16,7 @@
             android:name=".pantallas.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.MesaListaPruebas">
 
             <intent-filter>
