@@ -5,8 +5,8 @@ import android.content.Context
 import okhttp3.Interceptor
 import okhttp3.Response
 
-// Clase que obtiene el token cifrado
-// y lo utiliza en las peticiones a la API
+// Añade automáticamente el token de autenticación cifrado en las peticiones
+// HTTP a la API mediante una cabecera permitiendo identificar y autenticar al usuario.
 class AuthInterceptor(context: Context) : Interceptor {
 
     private val appContext = context.applicationContext

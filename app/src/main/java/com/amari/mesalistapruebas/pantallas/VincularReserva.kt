@@ -26,6 +26,8 @@ import com.amari.mesalistapruebas.data.repository.LinkReservationRequest
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+// Pantalla para vincular una reserva con un código
+// de reserva
 @Composable
 fun VincularReservaScreen(
     telefonoInicial: String = "",

@@ -5,6 +5,10 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
+// Clase que gestiona el almacenamiento seguro del token de autenticación de MesaLista
+// mediante preferencias cifradas y Android Keystore, permitiendo guardarlo tras el
+// inicio de sesión, recuperarlo para las peticiones a la API y eliminarlo al cerrar sesión.
+
 object TokenManager {
 
     private const val PREFS_NAME = "datos_seguros"

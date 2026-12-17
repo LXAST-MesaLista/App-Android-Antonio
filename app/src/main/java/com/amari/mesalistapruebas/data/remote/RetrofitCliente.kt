@@ -4,8 +4,14 @@ import android.content.Context
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-
 /*
+ Configura y centraliza la comunicación entre la aplicación MesaLista y
+ el servidor mediante Retrofit y OkHttp, estableciendo la URL de la API,
+ la conversión de datos JSON a Kotlin y la incorporación automática del
+ token de autenticación en las peticiones.
+
+
+
 OkHttp3: se encarga de establecer y gestionar las comunicaciones HTTP entre la aplicación Android y el servidor.
 Retrofit: facilita el envío de peticiones a la API y la recepción de sus respuestas.
 Gson: convierte los datos JSON recibidos del servidor en objetos Kotlin y viceversa.

@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
+import androidx.navigation.NavHostController
 import com.amari.mesalistapruebas.R
 import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.amari.mesalistapruebas.data.repository.Client
@@ -38,6 +38,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// Pantalla para visualizar/modificar la información del usuario
 private val MarronOscuro = Color(0xFF5D4037)
 private val VerdeExito = Color(0xFF4D8060)
 private val RojoError = Color(0xFFAD4545)
@@ -530,10 +531,10 @@ fun CuentaContenido(
 // Gestiona la navegación y las acciones de la pantalla
 @Composable
 fun CuentaNavegacion(
-    navController: NavController,
     usuario: Client,
     onCerrarSesionClick: () -> Unit,
-    onPerfilActualizado: (Client) -> Unit = {}
+    onPerfilActualizado: (Client) -> Unit = {},
+    navController: NavHostController
 ) {
     CuentaContenido(
         usuario = usuario,

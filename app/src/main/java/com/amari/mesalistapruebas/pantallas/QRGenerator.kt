@@ -7,7 +7,8 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
-// Clase para convertir texto en QR
+// Clase que genera códigos QR a partir de texto o identificadores, convirtiéndolos
+// en imágenes (ImageBitmap) para mostrarlos en la interfaz de MesaLista.
 
 fun generarQrBitmap(contenido: String, tamanoPx: Int = 600): ImageBitmap? {
     return try {

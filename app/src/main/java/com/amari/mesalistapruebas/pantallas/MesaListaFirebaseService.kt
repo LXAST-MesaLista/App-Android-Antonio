@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+// Clase que gestiona las notificaciones push de MesaLista mediante Firebase Cloud Messaging,
+// registra los tokens de los dispositivos en el servidor y muestra avisos al usuario cuando
+// recibe notificaciones.
 class MesaListaFirebaseService : FirebaseMessagingService() {
 
     // Se ejecuta si Firebase renueva el token del dispositivo

@@ -1,7 +1,7 @@
+// Archivo encargado de la navegación entre pantallas
 
 package com.amari.mesalistapruebas
 
-import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +36,6 @@ import com.amari.mesalistapruebas.pantallas.RecuperarNavegacion
 import com.amari.mesalistapruebas.pantallas.VerReservasNavegacion
 import com.amari.mesalistapruebas.pantallas.VincularReservaNavegacion
 import com.amari.mesalistapruebas.data.remote.TokenManager
-import android.Manifest
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import com.amari.mesalistapruebas.data.remote.RetrofitClient

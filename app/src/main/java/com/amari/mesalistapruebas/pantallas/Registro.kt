@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.amari.mesalistapruebas.data.remote.TokenManager
 import com.amari.mesalistapruebas.data.repository.Client
 
+// Pantalla para crear una cuenta de usuario
 @Composable
 fun RegistroContenido(
     mensajeError:String = "",

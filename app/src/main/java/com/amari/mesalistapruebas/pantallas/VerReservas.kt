@@ -45,6 +45,7 @@ import com.amari.mesalistapruebas.data.repository.ConfigResponse
 import com.amari.mesalistapruebas.data.repository.PayDepositRequest
 import java.time.LocalDate
 
+// Pantalla para visualizar las reservas y sus estados
 private val Crema = Color(0xFFF5F0EA)
 private val Cafe = Color(0xFF795548)
 private val Verde = Color(0xFF4D8060)
@@ -948,7 +949,6 @@ fun DialogoDetalleReserva(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DialogoModificarReserva(
     reserva: ReservationClient,

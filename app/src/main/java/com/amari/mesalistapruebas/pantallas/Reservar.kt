@@ -33,8 +33,8 @@ import androidx.compose.runtime.remember
 import java.time.LocalDate
 import java.time.ZoneId
 
+// Pantalla para realizar una reserva
 @RequiresApi(Build.VERSION_CODES.O)
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReservarScreen(
     onContinuarClick: (fechaIso: String, hora: String, personas: Int) -> Unit = { _, _, _ -> }

@@ -5,7 +5,9 @@ import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.google.gson.annotations.SerializedName
 import org.json.JSONObject
 
-// Lo que involucre autenticación estará en esta clase
+// Archivo que gestiona la comunicación con el servidor para la autenticación
+// (inicio de sesión, registro y recuperación de contraseña) y define los modelos
+// de datos utilizados para gestionar usuarios, reservas, disponibilidad, pagos y dispositivos
 class AuthRepository {
 
     private val api = RetrofitClient.api

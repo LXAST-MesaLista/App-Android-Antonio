@@ -61,7 +61,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0")
     // Conversión de JSON a objetos Kotlin
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
-
+    // Permite convertir información a código QR
     implementation("com.google.zxing:core:3.5.4")
     //Implementación de firebase
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

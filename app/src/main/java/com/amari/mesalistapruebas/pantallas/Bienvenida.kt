@@ -33,7 +33,7 @@ import androidx.navigation.NavController
 import com.amari.mesalistapruebas.R
 import com.amari.mesalistapruebas.data.remote.RetrofitClient
 import com.amari.mesalistapruebas.ui.theme.MesaListaPruebasTheme
-//Pantalla al abrir la aplicacion
+//Pantalla al abrir la aplicación
 class MainActivity : ComponentActivity() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {

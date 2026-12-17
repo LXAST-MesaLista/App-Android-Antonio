@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
 
-//Clase para especificar más detalles de la reserva
+//Pantalla para especificar más detalles de la reserva
 
 @Composable
 fun DetallesReservaScreen(
